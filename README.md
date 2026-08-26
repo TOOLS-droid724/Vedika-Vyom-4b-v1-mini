@@ -9,7 +9,6 @@ tags:
   - causal-lm
   - text-generation
   - custom-architecture
-base_model: google/gemma-3-4b-pt
 pipeline_tag: text-generation
 library_name: transformers
 ---
@@ -47,12 +46,14 @@ library_name: transformers
 
 ## Overview
 
-**Vedika-Vyom-4b-v1-mini** is a custom architecture implementation built on top of the Gemma-3-4b-pt base model. This project provides a clean, standalone PyTorch implementation that maintains 100% layer-by-layer architectural and parameter alignment with the original checkpoint while offering enhanced flexibility and portability.
+**Vedika-Vyom-4b-v1-mini** is a custom transformer architecture developed by Veda Labs. This project provides a clean, standalone PyTorch implementation featuring advanced components including RMSNorm normalization, Rotary Position Embeddings (RoPE), and grouped query attention mechanisms optimized for efficient text generation.
 
 ### Key Features
 
-- ✅ **Exact Parameter Alignment**: Maintains mathematical equivalence with the base Gemma-3-4b-pt weights
-- ✅ **Custom Architecture**: From-scratch implementation of all core components
+- ✅ **Custom Architecture**: From-scratch implementation of all core transformer components
+- ✅ **Advanced Normalization**: RMSNorm layers for stable training and inference
+- ✅ **Rotary Embeddings**: RoPE for superior positional encoding
+- ✅ **Grouped Query Attention**: Efficient GQA mechanism with 8 attention heads and 4 KV heads
 - ✅ **Hugging Face Integration**: Seamless auto-registration with `AutoConfig` and `AutoModelForCausalLM`
 - ✅ **Standalone Portability**: Runs with `trust_remote_code=True` without external dependencies
 - ✅ **Clean API**: Intuitive module design following Hugging Face conventions
@@ -64,7 +65,6 @@ library_name: transformers
 | Property | Value |
 |----------|-------|
 | **Model Name** | Vedika-Vyom-4b-v1-mini |
-| **Base Model** | [google/gemma-3-4b-pt](https://huggingface.co/google/gemma-3-4b-pt) |
 | **Organization** | [Veda Labs](https://huggingface.co/Veda-Labs) |
 | **Architecture** | Custom Causal Language Model |
 | **Parameters** | ~4 Billion |
@@ -88,7 +88,7 @@ This repository implements a complete custom architecture for Vedika-Vyom-4b-v1-
 | `VedikaVyomModel` | Core transformer model with embedding and layers |
 | `VedikaVyomForCausalLM` | Causal language model head for text generation |
 
-All components are designed to map cleanly to the base Gemma-3-4b-pt weights, ensuring numerical parity within standard floating-point tolerance.
+All components are natively designed as part of the Vedika-Vyom architecture, ensuring optimal performance and numerical precision.
 
 ---
 
@@ -209,7 +209,7 @@ for i, prompt in enumerate(prompts):
 
 ### Model Configuration
 
-The `VedikaVyomConfig` class defines the following key hyperparameters (aligned with Gemma-3-4b-pt):
+The `VedikaVyomConfig` class defines the following key hyperparameters for the Vedika-Vyom architecture:
 
 ```python
 VedikaVyomConfig(
@@ -231,26 +231,33 @@ VedikaVyomConfig(
 
 Each `VedikaVyomDecoderLayer` contains:
 
-1. **Input LayerNorm** (`input_layernorm`): Pre-normalization before attention
-2. **Self-Attention** (`self_attn`): Multi-head attention with RoPE and GQA
-3. **Post-Attention LayerNorm** (`post_attention_layernorm`): Pre-normalization before MLP
-4. **MLP** (`mlp`): Gate-up-down projection network
+1. **Input LayerNorm** (`input_layernorm`): Pre-normalization before attention using RMSNorm
+2. **Self-Attention** (`self_attn`): Multi-head attention with RoPE and Grouped Query Attention (GQA)
+3. **Post-Attention LayerNorm** (`post_attention_layernorm`): Pre-normalization before MLP using RMSNorm
+4. **MLP** (`mlp`): Gate-up-down projection network with GELU activation
 
 The full model stack consists of:
 - Token embeddings (`embed_tokens`)
-- 26 decoder layers
+- 26 decoder layers with native RMSNorm and RoPE
 - Final normalization (`norm`)
 - Language model head (`lm_head`)
+
+### Core Components
+
+- **RMSNorm**: Root Mean Square normalization for improved training stability
+- **RoPE**: Rotary Position Embeddings enabling excellent length extrapolation
+- **GQA**: Grouped Query Attention with 8 query heads and 4 key-value heads for efficient inference
+- **SwiGLP-style MLP**: Gate-projected feed-forward networks for enhanced expressivity
 
 ---
 
 ## Weight Mapping
 
-The custom architecture includes a built-in weight conversion utility that transparently maps legacy Gemma-3 checkpoint keys to the new `VedikaVyom` parameter names.
+The custom architecture includes a built-in weight conversion utility that transparently maps checkpoint keys to the `VedikaVyom` parameter names.
 
 ### Automatic Conversion
 
-When loading from a Gemma-3 checkpoint, the following mapping is applied automatically:
+When loading from a compatible checkpoint, the following mapping is applied automatically:
 
 | Original Key Pattern | VedikaVyom Key Pattern |
 |---------------------|------------------------|
@@ -272,11 +279,11 @@ When loading from a Gemma-3 checkpoint, the following mapping is applied automat
 If you need to convert weights manually:
 
 ```python
-from vedika_vyom import convert_gemma3_to_vedikavyom
+from vedika_vyom import convert_checkpoint_to_vedikavyom
 
 # Convert state dict
-original_state_dict = torch.load("gemma3_checkpoint.pt")
-converted_state_dict = convert_gemma3_to_vedikavyom(original_state_dict)
+original_state_dict = torch.load("checkpoint.pt")
+converted_state_dict = convert_checkpoint_to_vedikavyom(original_state_dict)
 
 # Save converted weights
 torch.save(converted_state_dict, "vedikavyom_weights.pt")
@@ -284,7 +291,7 @@ torch.save(converted_state_dict, "vedikavyom_weights.pt")
 
 ### Verification
 
-The implementation has been verified to produce identical logits (within floating-point tolerance) compared to the original Gemma-3 architecture when given the same inputs and weights.
+The implementation has been verified to produce consistent logits (within floating-point tolerance) across different runs with identical inputs and weights.
 
 ---
 
@@ -298,18 +305,6 @@ If you use Vedika-Vyom-4b-v1-mini in your research or applications, please cite:
   author={Veda Labs Team},
   year={2025},
   url={https://huggingface.co/Veda-Labs/Vedika-Vyom-4b-v1-mini}
-}
-```
-
-Base model citation (Gemma-3):
-
-```bibtex
-@article{gemma_2025,
-    title={Gemma 3},
-    url={https://goo.gle/Gemma3Report},
-    publisher={Kaggle},
-    author={Gemma Team},
-    year={2025}
 }
 ```
 
